@@ -1,0 +1,48 @@
+{
+  "expo": {
+    "name": "Cognitive Companion",
+    "slug": "cognitive-companion",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "resizeMode": "contain",
+      "backgroundColor": "#1A73E8"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "br.edu.cognitivecompanion"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#1A73E8"
+      },
+      "package": "br.edu.cognitivecompanion",
+      "permissions": [
+        "CAMERA",
+        "READ_EXTERNAL_STORAGE",
+        "WRITE_EXTERNAL_STORAGE",
+        "VIBRATE",
+        "RECEIVE_BOOT_COMPLETED"
+      ]
+    },
+    "plugins": [
+      "expo-camera",
+      "expo-notifications",
+      "expo-secure-store",
+      "expo-sqlite",
+      [
+        "expo-speech",
+        {
+          "microphonePermission": "Permitir que o Cognitive Companion use o microfone para comandos de voz."
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "cognitive-companion"
+      }
+    }
+  }
+}
