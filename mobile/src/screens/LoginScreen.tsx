@@ -1,128 +1,169 @@
 import React, { useState } from 'react';
 import {
-  View,
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  StyleSheet,
-  SafeAreaView,
-  KeyboardAvoidingView,
-  Platform,
-  ActivityIndicator,
+  View,
 } from 'react-native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useAuthStore } from '@/store/authStore';
 import { colors, typography, spacing, borderRadius, touchTarget } from '@/theme';
+import { RootStackParamList } from '@/navigation';
 
-export default function LoginScreen() {
+type Props = { navigation: NativeStackNavigationProp<RootStackParamList, 'Login'> };
+
+export default function LoginScreen({ navigation }: Props) {
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [erro, setErro] = useState('');
+
+  const { signIn, isLoading, error, clearError } = useAuthStore();
 
   async function handleLogin() {
-    if (!email || !senha) {
-      setErro('Preencha e-mail e senha.');
-      return;
+    if (!email.trim() || !senha) return;
+    clearError();
+    try {
+      await signIn(email.trim().toLowerCase(), senha);
+    } catch {
+      // erro exibido via store.error
     }
-    setErro('');
-    setLoading(true);
-    // TODO (fase-1 T1.3): chamar POST /auth/login e salvar token no expo-secure-store
-    setLoading(false);
   }
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.container}
-      >
-        <Text style={styles.logo}>🧠</Text>
-        <Text style={styles.title}>Cognitive Companion</Text>
-        <Text style={styles.subtitle}>Seu assistente de memória</Text>
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <Text style={styles.titulo} accessibilityRole="header">
+          Cognitive{'\n'}Companion
+        </Text>
+        <Text style={styles.subtitulo}>Assistente para a memória do seu dia a dia</Text>
 
-        <View style={styles.form}>
-          {erro ? <Text style={styles.errorText}>{erro}</Text> : null}
+        {error ? (
+          <View style={styles.errorBox} accessibilityLiveRegion="polite">
+            <Text style={styles.errorText}>{error}</Text>
+          </View>
+        ) : null}
 
-          <Text style={styles.label}>E-mail</Text>
-          <TextInput
-            style={styles.input}
-            value={email}
-            onChangeText={setEmail}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoComplete="email"
-            accessibilityLabel="Campo de e-mail"
-            placeholder="seu@email.com"
-            placeholderTextColor={colors.textDisabled}
-          />
+        <Text style={styles.label}>E-mail</Text>
+        <TextInput
+          style={styles.input}
+          value={email}
+          onChangeText={setEmail}
+          placeholder="seu@email.com"
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoComplete="email"
+          accessibilityLabel="Campo de e-mail"
+          returnKeyType="next"
+        />
 
-          <Text style={styles.label}>Senha</Text>
-          <TextInput
-            style={styles.input}
-            value={senha}
-            onChangeText={setSenha}
-            secureTextEntry
-            accessibilityLabel="Campo de senha"
-            placeholder="••••••••"
-            placeholderTextColor={colors.textDisabled}
-          />
+        <Text style={styles.label}>Senha</Text>
+        <TextInput
+          style={styles.input}
+          value={senha}
+          onChangeText={setSenha}
+          secureTextEntry
+          placeholder="••••••••"
+          accessibilityLabel="Campo de senha"
+          returnKeyType="done"
+          onSubmitEditing={handleLogin}
+        />
 
-          <TouchableOpacity
-            style={[styles.button, loading && styles.buttonDisabled]}
-            onPress={handleLogin}
-            disabled={loading}
-            accessibilityLabel="Entrar"
-            accessibilityRole="button"
-          >
-            {loading ? (
-              <ActivityIndicator color={colors.white} />
-            ) : (
-              <Text style={styles.buttonText}>Entrar</Text>
-            )}
-          </TouchableOpacity>
-        </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+        <TouchableOpacity
+          style={[styles.botao, isLoading && styles.botaoDesabilitado]}
+          onPress={handleLogin}
+          disabled={isLoading}
+          accessibilityRole="button"
+          accessibilityLabel="Entrar no aplicativo"
+          accessibilityState={{ disabled: isLoading }}
+        >
+          {isLoading ? (
+            <ActivityIndicator color={colors.white} />
+          ) : (
+            <Text style={styles.botaoTexto}>Entrar</Text>
+          )}
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.linkBtn}
+          onPress={() => navigation.navigate('Onboarding')}
+          accessibilityRole="link"
+          accessibilityLabel="Criar uma nova conta"
+        >
+          <Text style={styles.linkText}>Não tenho conta — Criar</Text>
+        </TouchableOpacity>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  container: { flex: 1, justifyContent: 'center', paddingHorizontal: spacing.xl },
-  logo: { textAlign: 'center', fontSize: 64, marginBottom: spacing.md },
-  title: {
-    ...typography.title,
-    color: colors.primary,
-    textAlign: 'center',
-    marginBottom: spacing.xs,
+  container: { flex: 1, backgroundColor: colors.background },
+  scroll: {
+    padding: spacing.lg,
+    paddingTop: spacing.xl * 3,
+    flexGrow: 1,
+    justifyContent: 'center',
   },
-  subtitle: {
+  titulo: {
+    fontSize: 32,
+    fontWeight: '800',
+    color: colors.primary,
+    marginBottom: spacing.xs,
+    lineHeight: 40,
+  },
+  subtitulo: {
     ...typography.body,
     color: colors.textSecondary,
-    textAlign: 'center',
-    marginBottom: spacing.xxl,
+    marginBottom: spacing.xl,
   },
-  form: { gap: spacing.sm },
-  label: { ...typography.body, color: colors.textPrimary, fontWeight: '600', marginBottom: 2 },
-  input: {
+  errorBox: {
+    backgroundColor: '#FDECEA',
+    borderRadius: borderRadius.sm,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+  },
+  errorText: { ...typography.body, color: colors.danger },
+  label: {
     ...typography.body,
-    backgroundColor: colors.white,
+    color: colors.textPrimary,
+    marginBottom: spacing.xs,
+    marginTop: spacing.md,
+    fontWeight: '600',
+  },
+  input: {
     borderWidth: 1.5,
     borderColor: colors.border,
     borderRadius: borderRadius.md,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 2,
+    paddingVertical: spacing.sm,
+    fontSize: typography.body.fontSize,
     color: colors.textPrimary,
+    backgroundColor: colors.surface,
     minHeight: touchTarget.minHeight,
   },
-  button: {
+  botao: {
     backgroundColor: colors.primary,
     borderRadius: borderRadius.md,
-    minHeight: touchTarget.minHeight,
+    padding: spacing.md,
     alignItems: 'center',
+    minHeight: touchTarget.minHeight,
     justifyContent: 'center',
-    marginTop: spacing.md,
+    marginTop: spacing.xl,
   },
-  buttonDisabled: { opacity: 0.6 },
-  buttonText: { ...typography.subtitle, color: colors.white },
-  errorText: { ...typography.body, color: colors.danger, textAlign: 'center' },
+  botaoDesabilitado: { opacity: 0.6 },
+  botaoTexto: { ...typography.subtitle, color: colors.white },
+  linkBtn: {
+    alignItems: 'center',
+    marginTop: spacing.lg,
+    minHeight: touchTarget.minHeight,
+    justifyContent: 'center',
+  },
+  linkText: { ...typography.body, color: colors.primary },
 });

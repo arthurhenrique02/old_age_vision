@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: cc_pass
       POSTGRES_DB: cognitive_companion
     ports:
-      - "5432:5432"
+      - "5435:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -23,13 +23,13 @@ services:
     restart: unless-stopped
     env_file: .env
     ports:
-      - "8000:8000"
+      - "8010:8010"
     depends_on:
       postgres:
         condition: service_healthy
     volumes:
       - ./backend:/app
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8010 --reload
 
   # Ollama — descomente para usar modelos abertos self-hosted (sem credencial externa)
   # ollama:

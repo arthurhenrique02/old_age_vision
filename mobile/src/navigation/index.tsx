@@ -1,20 +1,24 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { Text } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { colors } from '@/theme';
 
-// Telas (importadas quando implementadas)
 import HomeScreen from '@/screens/HomeScreen';
 import LoginScreen from '@/screens/LoginScreen';
+import OnboardingScreen from '@/screens/OnboardingScreen';
 import ChatScreen from '@/screens/ChatScreen';
 import RemindersScreen from '@/screens/RemindersScreen';
 import CaptureScreen from '@/screens/CaptureScreen';
 import MessagesScreen from '@/screens/MessagesScreen';
 
+import { useAuthStore } from '@/store/authStore';
+import { useDeviceRegistration } from '@/hooks/useDeviceRegistration';
+
 export type RootStackParamList = {
-  Auth: undefined;
+  Login: undefined;
+  Onboarding: undefined;
   Main: undefined;
   Capture: undefined;
   ImageAnalysis: { imageUri: string };
@@ -80,8 +84,20 @@ function MainTabs() {
 }
 
 export default function Navigation() {
-  // TODO (fase-1): verificar token salvo no expo-secure-store para decidir rota inicial
-  const isAuthenticated = false;
+  const { isAuthenticated, isLoading, loadUser } = useAuthStore();
+  useDeviceRegistration();
+
+  useEffect(() => {
+    loadUser();
+  }, []);
+
+  if (isLoading) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background }}>
+        <ActivityIndicator size="large" color={colors.primary} />
+      </View>
+    );
+  }
 
   return (
     <NavigationContainer>
@@ -96,7 +112,10 @@ export default function Navigation() {
             />
           </>
         ) : (
-          <Stack.Screen name="Auth" component={LoginScreen} />
+          <>
+            <Stack.Screen name="Login" component={LoginScreen} />
+            <Stack.Screen name="Onboarding" component={OnboardingScreen} />
+          </>
         )}
       </Stack.Navigator>
     </NavigationContainer>
