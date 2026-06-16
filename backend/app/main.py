@@ -2,7 +2,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routers import assistant, auth, health, usuarios
+from app.api.routers import assistant, auth, health, sync, usuarios
 from app.core.config import settings
 
 app = FastAPI(
@@ -25,6 +25,7 @@ app.add_middleware(
 app.include_router(health.router)
 app.include_router(auth.router)
 app.include_router(usuarios.router)
+app.include_router(sync.router)
 app.include_router(assistant.router)
 
 

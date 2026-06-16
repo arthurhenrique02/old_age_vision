@@ -21,24 +21,14 @@
       "package": "br.edu.cognitivecompanion",
       "permissions": [
         "CAMERA",
+        "RECORD_AUDIO",
         "READ_EXTERNAL_STORAGE",
         "WRITE_EXTERNAL_STORAGE",
         "VIBRATE",
         "RECEIVE_BOOT_COMPLETED"
       ]
     },
-    "plugins": [
-      "expo-camera",
-      "expo-notifications",
-      "expo-secure-store",
-      "expo-sqlite",
-      [
-        "expo-speech",
-        {
-          "microphonePermission": "Permitir que o Cognitive Companion use o microfone para comandos de voz."
-        }
-      ]
-    ],
+    "plugins": ["expo-camera", "expo-notifications", "expo-secure-store"],
     "extra": {
       "eas": {
         "projectId": "cognitive-companion"

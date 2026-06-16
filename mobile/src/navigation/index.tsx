@@ -15,6 +15,7 @@ import MessagesScreen from '@/screens/MessagesScreen';
 
 import { useAuthStore } from '@/store/authStore';
 import { useDeviceRegistration } from '@/hooks/useDeviceRegistration';
+import { useConnectivity } from '@/hooks/useConnectivity';
 
 export type RootStackParamList = {
   Login: undefined;
@@ -34,52 +35,80 @@ export type MainTabParamList = {
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
+function SyncBadge() {
+  const { isOnline, isSyncing, pendentes } = useConnectivity();
+
+  if (isOnline && pendentes === 0 && !isSyncing) return null;
+
+  const texto = !isOnline
+    ? `Offline${pendentes > 0 ? ` · ${pendentes} pendente(s)` : ''}`
+    : isSyncing
+      ? 'Sincronizando...'
+      : `${pendentes} pendente(s)`;
+
+  return (
+    <View
+      style={{
+        backgroundColor: isOnline ? colors.warning : colors.neutralMid,
+        paddingVertical: 4,
+        alignItems: 'center',
+      }}
+      accessibilityLiveRegion="polite"
+    >
+      <Text style={{ fontSize: 12, color: colors.white, fontWeight: '600' }}>{texto}</Text>
+    </View>
+  );
+}
+
 function MainTabs() {
   return (
-    <Tab.Navigator
-      screenOptions={{
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.neutralMid,
-        tabBarStyle: { height: 64, paddingBottom: 8, paddingTop: 4 },
-        tabBarLabelStyle: { fontSize: 13, fontWeight: '600' },
-        headerStyle: { backgroundColor: colors.primary },
-        headerTintColor: colors.white,
-        headerTitleStyle: { fontSize: 20, fontWeight: '700' },
-      }}
-    >
-      <Tab.Screen
-        name="Home"
-        component={HomeScreen}
-        options={{
-          title: 'Início',
-          tabBarIcon: ({ color }) => <Text style={{ fontSize: 24, color }}>🏠</Text>,
+    <>
+      <SyncBadge />
+      <Tab.Navigator
+        screenOptions={{
+          tabBarActiveTintColor: colors.primary,
+          tabBarInactiveTintColor: colors.neutralMid,
+          tabBarStyle: { height: 64, paddingBottom: 8, paddingTop: 4 },
+          tabBarLabelStyle: { fontSize: 13, fontWeight: '600' },
+          headerStyle: { backgroundColor: colors.primary },
+          headerTintColor: colors.white,
+          headerTitleStyle: { fontSize: 20, fontWeight: '700' },
         }}
-      />
-      <Tab.Screen
-        name="Chat"
-        component={ChatScreen}
-        options={{
-          title: 'Assistente',
-          tabBarIcon: ({ color }) => <Text style={{ fontSize: 24, color }}>💬</Text>,
-        }}
-      />
-      <Tab.Screen
-        name="Reminders"
-        component={RemindersScreen}
-        options={{
-          title: 'Lembretes',
-          tabBarIcon: ({ color }) => <Text style={{ fontSize: 24, color }}>🔔</Text>,
-        }}
-      />
-      <Tab.Screen
-        name="Messages"
-        component={MessagesScreen}
-        options={{
-          title: 'Mensagens',
-          tabBarIcon: ({ color }) => <Text style={{ fontSize: 24, color }}>✉️</Text>,
-        }}
-      />
-    </Tab.Navigator>
+      >
+        <Tab.Screen
+          name="Home"
+          component={HomeScreen}
+          options={{
+            title: 'Início',
+            tabBarIcon: ({ color }) => <Text style={{ fontSize: 24, color }}>🏠</Text>,
+          }}
+        />
+        <Tab.Screen
+          name="Chat"
+          component={ChatScreen}
+          options={{
+            title: 'Assistente',
+            tabBarIcon: ({ color }) => <Text style={{ fontSize: 24, color }}>💬</Text>,
+          }}
+        />
+        <Tab.Screen
+          name="Reminders"
+          component={RemindersScreen}
+          options={{
+            title: 'Lembretes',
+            tabBarIcon: ({ color }) => <Text style={{ fontSize: 24, color }}>🔔</Text>,
+          }}
+        />
+        <Tab.Screen
+          name="Messages"
+          component={MessagesScreen}
+          options={{
+            title: 'Mensagens',
+            tabBarIcon: ({ color }) => <Text style={{ fontSize: 24, color }}>✉️</Text>,
+          }}
+        />
+      </Tab.Navigator>
+    </>
   );
 }
 

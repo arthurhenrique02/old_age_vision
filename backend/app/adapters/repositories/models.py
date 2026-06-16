@@ -55,6 +55,10 @@ class LembreteModel(Base):
     )
     notificado: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     criado_em: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+    atualizado_em: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False
+    )
+    excluido: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     usuario: Mapped["UsuarioModel"] = relationship(back_populates="lembretes")
 
@@ -97,6 +101,9 @@ class MensagemModel(Base):
         nullable=False,
         default="geral",
     )
+    atualizado_em: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False
+    )
 
 
 class EventoRiscoModel(Base):
@@ -113,6 +120,9 @@ class EventoRiscoModel(Base):
     detectado_em: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
     notificado_em: Mapped[datetime | None] = mapped_column(DateTime)
     falso_positivo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    atualizado_em: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False
+    )
 
 
 class DispositivoModel(Base):
