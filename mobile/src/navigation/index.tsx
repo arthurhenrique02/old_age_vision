@@ -11,6 +11,9 @@ import OnboardingScreen from '@/screens/OnboardingScreen';
 import ChatScreen from '@/screens/ChatScreen';
 import RemindersScreen from '@/screens/RemindersScreen';
 import CaptureScreen from '@/screens/CaptureScreen';
+import ImageAnalysisScreen from '@/screens/ImageAnalysisScreen';
+import EventHistoryScreen from '@/screens/EventHistoryScreen';
+import ProfileScreen from '@/screens/ProfileScreen';
 import MessagesScreen from '@/screens/MessagesScreen';
 
 import { useAuthStore } from '@/store/authStore';
@@ -23,6 +26,8 @@ export type RootStackParamList = {
   Main: undefined;
   Capture: undefined;
   ImageAnalysis: { imageUri: string };
+  EventHistory: undefined;
+  Profile: undefined;
 };
 
 export type MainTabParamList = {
@@ -138,6 +143,21 @@ export default function Navigation() {
               name="Capture"
               component={CaptureScreen}
               options={{ presentation: 'fullScreenModal' }}
+            />
+            <Stack.Screen
+              name="ImageAnalysis"
+              component={ImageAnalysisScreen}
+              options={{ presentation: 'fullScreenModal' }}
+            />
+            <Stack.Screen
+              name="EventHistory"
+              component={EventHistoryScreen}
+              options={{ headerShown: true, title: 'Histórico de Alertas', headerStyle: { backgroundColor: colors.primary }, headerTintColor: colors.white }}
+            />
+            <Stack.Screen
+              name="Profile"
+              component={ProfileScreen}
+              options={{ headerShown: true, title: 'Perfil e Responsáveis', headerStyle: { backgroundColor: colors.primary }, headerTintColor: colors.white }}
             />
           </>
         ) : (

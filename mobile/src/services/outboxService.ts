@@ -8,7 +8,7 @@ import * as Crypto from 'expo-crypto';
 import { getDb } from '@/services/database';
 import { api } from '@/services/authService';
 
-export type EntidadeSincronizavel = 'lembrete' | 'mensagem' | 'evento_risco';
+export type EntidadeSincronizavel = 'lembrete' | 'mensagem' | 'evento_risco' | 'imagem';
 export type OperacaoOutbox = 'criar' | 'atualizar' | 'excluir';
 
 export interface OutboxItem {
@@ -65,12 +65,18 @@ async function marcarEntidadeSincronizada(
   entidadeId: string,
 ): Promise<void> {
   const db = getDb();
-  const tabela = { lembrete: 'lembretes', mensagem: 'mensagens', evento_risco: 'eventos_risco' }[
-    entidade
-  ];
-  const coluna = { lembrete: 'lembrete_id', mensagem: 'mensagem_id', evento_risco: 'evento_id' }[
-    entidade
-  ];
+  const tabela = {
+    lembrete: 'lembretes',
+    mensagem: 'mensagens',
+    evento_risco: 'eventos_risco',
+    imagem: 'imagens',
+  }[entidade];
+  const coluna = {
+    lembrete: 'lembrete_id',
+    mensagem: 'mensagem_id',
+    evento_risco: 'evento_id',
+    imagem: 'imagem_id',
+  }[entidade];
   await db.runAsync(
     `UPDATE ${tabela} SET sync_status = 'sincronizado' WHERE ${coluna} = ?`,
     [entidadeId],

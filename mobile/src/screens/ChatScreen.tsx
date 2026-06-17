@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -11,7 +11,14 @@ import {
   Platform,
   ActivityIndicator,
 } from 'react-native';
+import * as Speech from 'expo-speech';
 import { colors, typography, spacing, borderRadius, touchTarget } from '@/theme';
+import { useConnectivity } from '@/hooks/useConnectivity';
+import {
+  enviarMensagemStream,
+  respostaLocalDeFallback,
+  ChatMessageDTO,
+} from '@/services/assistantService';
 
 interface ChatMessage {
   id: string;
@@ -21,6 +28,7 @@ interface ChatMessage {
 }
 
 export default function ChatScreen() {
+  const { isOnline } = useConnectivity();
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: '0',
@@ -31,7 +39,14 @@ export default function ChatScreen() {
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [vozAtiva, setVozAtiva] = useState(true);
   const listRef = useRef<FlatList>(null);
+  const cancelarRef = useRef<{ cancelar: () => void } | null>(null);
+
+  function falar(texto: string): void {
+    if (!vozAtiva || !texto.trim()) return;
+    Speech.speak(texto, { language: 'pt-BR' });
+  }
 
   async function handleSend() {
     const text = input.trim();
@@ -43,22 +58,56 @@ export default function ChatScreen() {
       content: text,
       timestamp: new Date().toISOString(),
     };
+    const historico: ChatMessageDTO[] = [...messages, userMsg].map((m) => ({
+      role: m.role,
+      content: m.content,
+    }));
     setMessages((prev) => [...prev, userMsg]);
     setInput('');
     setLoading(true);
 
-    // TODO (fase-4 T4.3/T4.6): chamar POST /assistant/chat com streaming SSE
-    // Por ora responde com placeholder
-    setTimeout(() => {
-      const assistantMsg: ChatMessage = {
-        id: (Date.now() + 1).toString(),
-        role: 'assistant',
-        content: 'Estou aqui para ajudar! (Integração com IA será feita na fase 4)',
-        timestamp: new Date().toISOString(),
-      };
-      setMessages((prev) => [...prev, assistantMsg]);
+    // RNF03: sem conexão, usa resposta local em vez de tentar a rede (T4.7).
+    if (!isOnline) {
+      const conteudo = respostaLocalDeFallback();
+      const assistantId = (Date.now() + 1).toString();
+      setMessages((prev) => [
+        ...prev,
+        { id: assistantId, role: 'assistant', content: conteudo, timestamp: new Date().toISOString() },
+      ]);
+      falar(conteudo);
       setLoading(false);
-    }, 800);
+      return;
+    }
+
+    const assistantId = (Date.now() + 1).toString();
+    let acumulado = '';
+    setMessages((prev) => [
+      ...prev,
+      { id: assistantId, role: 'assistant', content: '', timestamp: new Date().toISOString() },
+    ]);
+
+    cancelarRef.current = enviarMensagemStream(historico, {
+      onToken: (token) => {
+        acumulado += token;
+        setMessages((prev) =>
+          prev.map((m) => (m.id === assistantId ? { ...m, content: acumulado } : m)),
+        );
+      },
+      onDone: () => {
+        setLoading(false);
+        falar(acumulado);
+      },
+      onError: () => {
+        // T4.7 — falha do provedor (rate limit/timeout): cai para fallback local
+        // em vez de deixar a conversa travada.
+        const conteudo = acumulado || respostaLocalDeFallback();
+        setMessages((prev) =>
+          prev.map((m) => (m.id === assistantId ? { ...m, content: conteudo } : m)),
+        );
+        falar(conteudo);
+        setLoading(false);
+      },
+    });
   }
 
   return (
@@ -68,6 +117,14 @@ export default function ChatScreen() {
         style={styles.container}
         keyboardVerticalOffset={90}
       >
+        {!isOnline && (
+          <View style={styles.offlineBanner} accessibilityLiveRegion="polite">
+            <Text style={styles.offlineBannerText}>
+              Sem conexão — respostas simplificadas até reconectar.
+            </Text>
+          </View>
+        )}
+
         <FlatList
           ref={listRef}
           data={messages}
@@ -101,6 +158,18 @@ export default function ChatScreen() {
         )}
 
         <View style={styles.inputRow}>
+          <TouchableOpacity
+            style={styles.vozButton}
+            onPress={() => {
+              setVozAtiva((v) => !v);
+              Speech.stop();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={vozAtiva ? 'Desativar leitura em voz' : 'Ativar leitura em voz'}
+          >
+            <Text style={styles.vozIcon}>{vozAtiva ? '🔊' : '🔇'}</Text>
+          </TouchableOpacity>
+
           <TextInput
             style={styles.input}
             value={input}
@@ -129,6 +198,8 @@ export default function ChatScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   container: { flex: 1 },
+  offlineBanner: { backgroundColor: colors.warning, paddingVertical: spacing.xs, alignItems: 'center' },
+  offlineBannerText: { ...typography.caption, color: colors.white, fontWeight: '600' },
   list: { padding: spacing.md, gap: spacing.sm },
   bubble: {
     maxWidth: '82%',
@@ -158,6 +229,13 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
+  vozButton: {
+    width: touchTarget.minWidth,
+    height: touchTarget.minHeight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  vozIcon: { fontSize: 22 },
   input: {
     flex: 1,
     ...typography.body,

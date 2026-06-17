@@ -4,6 +4,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import Navigation from '@/navigation';
 import { initDatabase } from '@/services/database';
 import { colors } from '@/theme';
+import {
+  configurarNotificacoes,
+  garantirCanalAndroid,
+} from '@/services/notificationService';
+
+// Configura o handler de notificação o mais cedo possível (T5.2).
+configurarNotificacoes();
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -16,7 +23,10 @@ export default function App() {
   const [dbReady, setDbReady] = useState(false);
 
   useEffect(() => {
-    initDatabase()
+    Promise.all([
+      initDatabase(),
+      garantirCanalAndroid(),
+    ])
       .catch(() => {
         // Mesmo se a inicialização do banco local falhar, o app segue —
         // funcionalidades offline ficarão indisponíveis, mas o app é usável online.

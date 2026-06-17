@@ -74,6 +74,20 @@ export async function initDatabase(): Promise<void> {
       sync_status TEXT NOT NULL DEFAULT 'pendente'
     );
 
+    CREATE TABLE IF NOT EXISTS imagens (
+      imagem_id TEXT PRIMARY KEY NOT NULL,
+      usuario_id TEXT NOT NULL,
+      caminho_arquivo TEXT NOT NULL,
+      mime_type TEXT NOT NULL DEFAULT 'image/jpeg',
+      tamanho_bytes INTEGER,
+      capturada_em TEXT NOT NULL,
+      finalidade TEXT NOT NULL,
+      rotulos_ia TEXT,
+      confianca_media REAL,
+      privada INTEGER NOT NULL DEFAULT 0,
+      sync_status TEXT NOT NULL DEFAULT 'pendente'
+    );
+
     CREATE TABLE IF NOT EXISTS outbox (
       outbox_id TEXT PRIMARY KEY NOT NULL,
       entidade TEXT NOT NULL,         -- 'lembrete' | 'mensagem' | 'evento_risco'
@@ -88,6 +102,7 @@ export async function initDatabase(): Promise<void> {
     CREATE INDEX IF NOT EXISTS ix_lembretes_sync_status ON lembretes (sync_status);
     CREATE INDEX IF NOT EXISTS ix_mensagens_sync_status ON mensagens (sync_status);
     CREATE INDEX IF NOT EXISTS ix_eventos_risco_sync_status ON eventos_risco (sync_status);
+    CREATE INDEX IF NOT EXISTS ix_imagens_usuario_id ON imagens (usuario_id);
     CREATE INDEX IF NOT EXISTS ix_outbox_criado_em ON outbox (criado_em);
   `);
 }
@@ -98,6 +113,7 @@ export async function resetDatabase(): Promise<void> {
     DROP TABLE IF EXISTS lembretes;
     DROP TABLE IF EXISTS mensagens;
     DROP TABLE IF EXISTS eventos_risco;
+    DROP TABLE IF EXISTS imagens;
     DROP TABLE IF EXISTS outbox;
   `);
   await initDatabase();

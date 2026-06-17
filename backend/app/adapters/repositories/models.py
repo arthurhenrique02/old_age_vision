@@ -68,7 +68,9 @@ class ImagemModel(Base):
 
     imagem_id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
     usuario_id: Mapped[str] = mapped_column(ForeignKey("usuarios.usuario_id"), nullable=False, index=True)
-    caminho_arquivo: Mapped[str] = mapped_column(String(500), nullable=False)
+    # Nulo quando `privada=True`: o arquivo nunca sai do dispositivo (T9 — privacidade),
+    # o servidor recebe apenas os metadados nesse caso.
+    caminho_arquivo: Mapped[str | None] = mapped_column(String(500), nullable=True)
     mime_type: Mapped[str] = mapped_column(String(50), default="image/jpeg")
     tamanho_bytes: Mapped[int | None] = mapped_column(Integer)
     capturada_em: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)

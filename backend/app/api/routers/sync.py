@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.middlewares.auth import get_current_user_id
 from app.adapters.repositories.models import (
     EventoRiscoModel,
+    ImagemModel,
     LembreteModel,
     MensagemModel,
 )
@@ -24,19 +25,25 @@ from app.core.database import get_db
 
 router = APIRouter(prefix="/sync", tags=["sync"])
 
-Entidade = Literal["lembrete", "mensagem", "evento_risco"]
+Entidade = Literal["lembrete", "mensagem", "evento_risco", "imagem"]
 Operacao = Literal["criar", "atualizar", "excluir"]
+
+# Entidades sem coluna atualizado_em — não participam do last-write-wins,
+# apenas criação idempotente (não são editadas pelo cliente após captura).
+_SEM_ATUALIZADO_EM = {"imagem"}
 
 _MODELOS: dict[str, type] = {
     "lembrete": LembreteModel,
     "mensagem": MensagemModel,
     "evento_risco": EventoRiscoModel,
+    "imagem": ImagemModel,
 }
 
 _PK: dict[str, str] = {
     "lembrete": "lembrete_id",
     "mensagem": "mensagem_id",
     "evento_risco": "evento_id",
+    "imagem": "imagem_id",
 }
 
 
@@ -73,8 +80,10 @@ async def push(
     payload.setdefault("usuario_id", user_id)
     payload[pk_field] = body.entidade_id
 
-    cliente_atualizado_em = _parse_datetime(payload.get("atualizado_em", datetime.utcnow()))
-    payload["atualizado_em"] = cliente_atualizado_em
+    sem_versionamento = body.entidade in _SEM_ATUALIZADO_EM
+    if not sem_versionamento:
+        cliente_atualizado_em = _parse_datetime(payload.get("atualizado_em", datetime.utcnow()))
+        payload["atualizado_em"] = cliente_atualizado_em
 
     result = await db.execute(
         select(model_cls).where(getattr(model_cls, pk_field) == body.entidade_id)
@@ -94,6 +103,9 @@ async def push(
         return SyncPushResponse(status="aplicado", entidade_id=body.entidade_id)
 
     if existente:
+        if sem_versionamento:
+            # Já existe e não é versionada (ex.: imagem) — reenvio idempotente, sem alterar.
+            return SyncPushResponse(status="aplicado", entidade_id=body.entidade_id)
         servidor_atualizado_em = getattr(existente, "atualizado_em", None)
         if servidor_atualizado_em and servidor_atualizado_em >= cliente_atualizado_em:
             # Last-write-wins: servidor já tem versão igual ou mais recente.
