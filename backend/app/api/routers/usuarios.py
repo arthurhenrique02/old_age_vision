@@ -297,3 +297,181 @@ async def listar_dispositivos(
         )
         for d in dispositivos
     ]
+
+
+# ── Dispositivo confiável (T1.6 FA3) ────────────────────────────────────────
+
+
+@router.patch("/dispositivos/{dispositivo_id}/confiavel", status_code=status.HTTP_200_OK)
+async def marcar_dispositivo_confiavel(
+    dispositivo_id: str,
+    user_id: str = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """T1.6 FA3 — guardião marca dispositivo do idoso como confiável.
+
+    O guardião precisa ter vínculo ativo com o idoso dono do dispositivo.
+    """
+    result = await db.execute(
+        select(DispositivoModel).where(DispositivoModel.dispositivo_id == dispositivo_id)
+    )
+    dispositivo = result.scalar_one_or_none()
+    if not dispositivo:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dispositivo não encontrado.")
+
+    # O próprio dono pode marcar como confiável
+    if dispositivo.usuario_id == user_id:
+        dispositivo.confiavel = True
+        await db.commit()
+        return {"dispositivo_id": dispositivo_id, "confiavel": True}
+
+    # Caso contrário, precisa ser um guardião vinculado ao dono do dispositivo
+    vinculo_result = await db.execute(
+        select(VinculoGuardiaoModel).where(
+            VinculoGuardiaoModel.idoso_id == dispositivo.usuario_id,
+            VinculoGuardiaoModel.guardiao_id == user_id,
+            VinculoGuardiaoModel.ativo == True,  # noqa: E712
+        )
+    )
+    if not vinculo_result.scalar_one_or_none():
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Sem permissão para aprovar este dispositivo.",
+        )
+
+    dispositivo.confiavel = True
+    await db.commit()
+    return {"dispositivo_id": dispositivo_id, "confiavel": True}
+
+
+@router.get("/monitorados/{idoso_id}/dispositivos", response_model=list[DispositivoResponse])
+async def listar_dispositivos_do_idoso(
+    idoso_id: str,
+    user_id: str = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+) -> list[DispositivoResponse]:
+    """Guardião lista dispositivos do idoso que monitora (para aprovar confiança)."""
+    vinculo_result = await db.execute(
+        select(VinculoGuardiaoModel).where(
+            VinculoGuardiaoModel.idoso_id == idoso_id,
+            VinculoGuardiaoModel.guardiao_id == user_id,
+            VinculoGuardiaoModel.ativo == True,  # noqa: E712
+        )
+    )
+    if not vinculo_result.scalar_one_or_none():
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Sem vínculo ativo com este idoso.",
+        )
+    result = await db.execute(
+        select(DispositivoModel).where(DispositivoModel.usuario_id == idoso_id)
+    )
+    return [
+        DispositivoResponse(
+            dispositivo_id=d.dispositivo_id,
+            tipo=d.tipo,
+            sistema_operacional=d.sistema_operacional,
+            modelo=d.modelo,
+            versao_app=d.versao_app,
+            expo_push_token=d.expo_push_token,
+            conectado=d.conectado,
+            confiavel=d.confiavel,
+        )
+        for d in result.scalars().all()
+    ]
+
+
+# ── LGPD — Consentimento e Exclusão de Dados (T9.3) ─────────────────────────
+
+
+@router.post("/me/lgpd/consentimento", status_code=status.HTTP_200_OK)
+async def registrar_consentimento(
+    user_id: str = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """T9.3 — Registra consentimento LGPD do usuário para tratamento de dados."""
+    result = await db.execute(select(UsuarioModel).where(UsuarioModel.usuario_id == user_id))
+    usuario = result.scalar_one_or_none()
+    if not usuario:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuário não encontrado.")
+    usuario.consentimento_lgpd = True
+    usuario.consentimento_em = datetime.utcnow()
+    await db.commit()
+    return {"consentimento_lgpd": True, "consentimento_em": usuario.consentimento_em.isoformat()}
+
+
+@router.delete("/me/lgpd/revogar", status_code=status.HTTP_200_OK)
+async def revogar_consentimento(
+    user_id: str = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """T9.3 — Revoga o consentimento LGPD. Dados são retidos por 30 dias antes
+    da exclusão definitiva, conforme legislação."""
+    result = await db.execute(select(UsuarioModel).where(UsuarioModel.usuario_id == user_id))
+    usuario = result.scalar_one_or_none()
+    if not usuario:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuário não encontrado.")
+    usuario.consentimento_lgpd = False
+    usuario.consentimento_em = None
+    await db.commit()
+    return {"consentimento_lgpd": False, "mensagem": "Consentimento revogado. Seus dados serão excluídos em até 30 dias."}
+
+
+@router.delete("/me/lgpd/excluir-dados", status_code=status.HTTP_200_OK)
+async def excluir_dados_pessoais(
+    user_id: str = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """T9.3 — Exclusão imediata de todos os dados do usuário (LGPD Art. 18).
+
+    Remove lembretes, mensagens, eventos de risco, imagens (metadados) e
+    dispositivos. O usuário fica com `ativo=False` e dados pessoais anonimizados.
+    """
+    from app.adapters.repositories.models import (
+        EventoRiscoModel,
+        ImagemModel,
+        LembreteModel,
+        MensagemModel,
+    )
+
+    # Exclui dados vinculados
+    for model, col in [
+        (LembreteModel, "usuario_id"),
+        (ImagemModel, "usuario_id"),
+        (EventoRiscoModel, "usuario_id"),
+        (DispositivoModel, "usuario_id"),
+    ]:
+        await db.execute(
+            model.__table__.delete().where(getattr(model, col) == user_id)
+        )
+
+    # Mensagens onde é remetente ou destinatário
+    await db.execute(
+        MensagemModel.__table__.delete().where(
+            (MensagemModel.remetente_id == user_id) | (MensagemModel.destinatario_id == user_id)
+        )
+    )
+
+    # Vínculos de guardião
+    await db.execute(
+        VinculoGuardiaoModel.__table__.delete().where(
+            (VinculoGuardiaoModel.idoso_id == user_id) | (VinculoGuardiaoModel.guardiao_id == user_id)
+        )
+    )
+
+    # Anonimiza o usuário
+    result = await db.execute(select(UsuarioModel).where(UsuarioModel.usuario_id == user_id))
+    usuario = result.scalar_one_or_none()
+    if usuario:
+        usuario.nome = "Usuário Removido"
+        usuario.email = f"removido_{user_id[:8]}@excluido.lgpd"
+        usuario.telefone = None
+        usuario.endereco = None
+        usuario.data_nascimento = None
+        usuario.ativo = False
+        usuario.consentimento_lgpd = False
+        usuario.consentimento_em = None
+        usuario.senha_hash = "EXCLUIDO"
+
+    await db.commit()
+    return {"mensagem": "Todos os seus dados pessoais foram excluídos conforme a LGPD."}

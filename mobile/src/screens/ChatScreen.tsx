@@ -17,6 +17,7 @@ import { useConnectivity } from '@/hooks/useConnectivity';
 import {
   enviarMensagemStream,
   respostaLocalDeFallback,
+  respostaLocalDeFallbackAsync,
   ChatMessageDTO,
 } from '@/services/assistantService';
 
@@ -66,9 +67,9 @@ export default function ChatScreen() {
     setInput('');
     setLoading(true);
 
-    // RNF03: sem conexão, usa resposta local em vez de tentar a rede (T4.7).
+    // RNF03: sem conexão, tenta LLM on-device; senão, respostas estáticas (T4.7).
     if (!isOnline) {
-      const conteudo = respostaLocalDeFallback();
+      const conteudo = await respostaLocalDeFallbackAsync(text);
       const assistantId = (Date.now() + 1).toString();
       setMessages((prev) => [
         ...prev,

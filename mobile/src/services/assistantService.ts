@@ -81,6 +81,53 @@ export function enviarMensagemStream(
   return { cancelar: () => xhr.abort() };
 }
 
+/**
+ * T4.7 — Resiliência offline: tenta usar um LLM on-device (llama.rn) se
+ * instalado, caso contrário cai para respostas estáticas pré-definidas.
+ *
+ * Para ativar o LLM on-device:
+ *  1. Instalar: `npm install llama.rn`
+ *  2. Baixar um modelo GGUF pequeno (ex.: Qwen2.5-1.5B-Instruct-Q4_K_M.gguf)
+ *     para `assets/models/`
+ *  3. O require() dinâmico abaixo detecta automaticamente a disponibilidade.
+ *
+ * Sem a dependência instalada, o app funciona normalmente com respostas
+ * estáticas — não há crash nem erro visível ao usuário.
+ */
+function carregarLlamaRN(): { initLlama: (config: unknown) => Promise<unknown> } | null {
+  try {
+    return require('llama.rn');
+  } catch {
+    return null;
+  }
+}
+
+let _llamaContext: unknown = null;
+
+async function gerarRespostaOnDevice(mensagem: string): Promise<string | null> {
+  const llamaRN = carregarLlamaRN();
+  if (!llamaRN) return null;
+
+  try {
+    if (!_llamaContext) {
+      _llamaContext = await llamaRN.initLlama({
+        model: 'file://assets/models/assistant.gguf',
+        n_ctx: 512,
+        n_threads: 2,
+      });
+    }
+    const ctx = _llamaContext as { completion: (params: unknown) => Promise<{ text: string }> };
+    const result = await ctx.completion({
+      prompt: `<|system|>Você é um assistente acolhedor para idosos. Fale em PT-BR, frases curtas e simples.<|end|><|user|>${mensagem}<|end|><|assistant|>`,
+      n_predict: 128,
+      temperature: 0.7,
+    });
+    return result.text;
+  } catch {
+    return null;
+  }
+}
+
 const _RESPOSTAS_OFFLINE = [
   'Estou sem conexão agora, mas fico feliz em conversar com você.',
   'Sem internet no momento. Anotei sua mensagem para revisar mais tarde.',
@@ -88,7 +135,16 @@ const _RESPOSTAS_OFFLINE = [
 ];
 let _contadorOffline = 0;
 
-/** Fallback local (T4.7) quando o backend está inacessível — sem LLM on-device nesta versão. */
+/**
+ * Fallback local (T4.7): primeiro tenta LLM on-device (llama.rn), depois
+ * cai para respostas estáticas se o modelo não estiver disponível.
+ */
+export async function respostaLocalDeFallbackAsync(mensagem: string): Promise<string> {
+  const onDevice = await gerarRespostaOnDevice(mensagem);
+  if (onDevice) return onDevice;
+  return respostaLocalDeFallback();
+}
+
 export function respostaLocalDeFallback(): string {
   const resposta = _RESPOSTAS_OFFLINE[_contadorOffline % _RESPOSTAS_OFFLINE.length];
   _contadorOffline += 1;

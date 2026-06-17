@@ -130,6 +130,7 @@ class SyncPullResponse(BaseModel):
     lembretes: list[dict[str, Any]]
     mensagens: list[dict[str, Any]]
     eventos_risco: list[dict[str, Any]]
+    imagens: list[dict[str, Any]]
     sincronizado_em: datetime
 
 
@@ -160,6 +161,13 @@ async def pull(
             EventoRiscoModel.atualizado_em > marco,
         )
     )
+    # Imagens não têm atualizado_em (write-once); usamos capturada_em para o pull.
+    imagens_result = await db.execute(
+        select(ImagemModel).where(
+            ImagemModel.usuario_id == user_id,
+            ImagemModel.capturada_em > marco,
+        )
+    )
 
     def _serialize(obj: Any) -> dict[str, Any]:
         return {c.key: getattr(obj, c.key) for c in obj.__table__.columns}
@@ -168,5 +176,6 @@ async def pull(
         lembretes=[_serialize(o) for o in lembretes_result.scalars().all()],
         mensagens=[_serialize(o) for o in mensagens_result.scalars().all()],
         eventos_risco=[_serialize(o) for o in eventos_result.scalars().all()],
+        imagens=[_serialize(o) for o in imagens_result.scalars().all()],
         sincronizado_em=datetime.utcnow(),
     )
