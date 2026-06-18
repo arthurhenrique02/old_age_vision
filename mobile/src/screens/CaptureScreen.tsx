@@ -9,6 +9,7 @@ import {
   Alert,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import * as ImagePicker from 'expo-image-picker';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { colors, typography, spacing, borderRadius, touchTarget } from '@/theme';
@@ -21,9 +22,10 @@ export default function CaptureScreen() {
   const cameraRef = useRef<CameraView>(null);
   const [permission, requestPermission] = useCameraPermissions();
   const [capturing, setCapturing] = useState(false);
+  const [isCameraReady, setIsCameraReady] = useState(false);
 
   async function handleCapture() {
-    if (!cameraRef.current) return;
+    if (!cameraRef.current || !isCameraReady) return;
     setCapturing(true);
     try {
       // RF01/RF03 (FA1): se a captura falhar, orienta o usuário a tentar novamente
@@ -40,6 +42,23 @@ export default function CaptureScreen() {
       );
     } finally {
       setCapturing(false);
+    }
+  }
+
+  async function handlePickImage() {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        quality: 0.7,
+      });
+      if (!result.canceled && result.assets?.[0]?.uri) {
+        navigation.navigate('ImageAnalysis', { imageUri: result.assets[0].uri });
+      }
+    } catch {
+      Alert.alert(
+        'Erro ao acessar a galeria',
+        'Não foi possível carregar a imagem da galeria.',
+      );
     }
   }
 
@@ -80,7 +99,12 @@ export default function CaptureScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <CameraView ref={cameraRef} style={styles.viewfinder} facing="back" />
+      <CameraView
+        ref={cameraRef}
+        style={styles.viewfinder}
+        facing="back"
+        onCameraReady={() => setIsCameraReady(true)}
+      />
 
       <View style={styles.controls}>
         <TouchableOpacity
@@ -93,9 +117,9 @@ export default function CaptureScreen() {
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.captureButton, capturing && styles.captureDisabled]}
+          style={[styles.captureButton, (capturing || !isCameraReady) && styles.captureDisabled]}
           onPress={handleCapture}
-          disabled={capturing}
+          disabled={capturing || !isCameraReady}
           accessibilityLabel="Tirar foto"
           accessibilityRole="button"
         >
@@ -106,7 +130,14 @@ export default function CaptureScreen() {
           )}
         </TouchableOpacity>
 
-        <View style={{ width: 80 }} />
+        <TouchableOpacity
+          style={styles.galleryButton}
+          onPress={handlePickImage}
+          accessibilityLabel="Escolher foto da galeria"
+          accessibilityRole="button"
+        >
+          <Text style={styles.galleryIcon}>🖼️</Text>
+        </TouchableOpacity>
       </View>
     </SafeAreaView>
   );
@@ -158,4 +189,11 @@ const styles = StyleSheet.create({
   },
   captureDisabled: { opacity: 0.5 },
   captureIcon: { fontSize: 48, color: colors.neutralDark, lineHeight: 56 },
+  galleryButton: {
+    width: 80,
+    height: touchTarget.minHeight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  galleryIcon: { fontSize: 32, color: colors.white },
 });

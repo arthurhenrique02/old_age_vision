@@ -23,6 +23,8 @@ dist/
 web-build/
 *.orig.*
 .metro-health-check*
+/mobile/android/
+/mobile/ios/
 
 # Expo EAS
 .easignore
