@@ -40,7 +40,7 @@ export default function EventHistoryScreen() {
   const usuarioId = useAuthStore((s) => s.user?.usuario_id);
   const [eventos, setEventos] = useState<EventoLocal[]>([]);
 
-  const carregar = useCallback(async () => {
+  async function carregar() {
     if (!usuarioId) return;
     const db = getDb();
     const rows = await db.getAllAsync<EventoLocal>(
@@ -48,9 +48,23 @@ export default function EventHistoryScreen() {
       [usuarioId],
     );
     setEventos(rows);
-  }, [usuarioId]);
+  }
 
-  useFocusEffect(carregar);
+  useFocusEffect(
+    useCallback(() => {
+      if (!usuarioId) return;
+      let cancelled = false;
+      (async () => {
+        const db = getDb();
+        const rows = await db.getAllAsync<EventoLocal>(
+          `SELECT * FROM eventos_risco WHERE usuario_id = ? ORDER BY detectado_em DESC LIMIT 100`,
+          [usuarioId],
+        );
+        if (!cancelled) setEventos(rows);
+      })();
+      return () => { cancelled = true; };
+    }, [usuarioId]),
+  );
 
   function handleFalsoPositivo(evento: EventoLocal) {
     Alert.alert(

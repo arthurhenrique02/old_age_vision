@@ -85,13 +85,23 @@ export default function RemindersScreen() {
     textoIA: '',
   });
 
-  const carregarLembretes = useCallback(async () => {
+  async function carregarLembretes() {
     if (!usuarioId) return;
     const lista = await listarLembretesLocais(usuarioId);
     setLembretes(lista);
-  }, [usuarioId]);
+  }
 
-  useFocusEffect(carregarLembretes);
+  useFocusEffect(
+    useCallback(() => {
+      if (!usuarioId) return;
+      let cancelled = false;
+      (async () => {
+        const lista = await listarLembretesLocais(usuarioId);
+        if (!cancelled) setLembretes(lista);
+      })();
+      return () => { cancelled = true; };
+    }, [usuarioId]),
+  );
 
   function abrirModal() {
     setNovo({

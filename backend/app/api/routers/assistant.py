@@ -119,6 +119,20 @@ async def extract_structured(
         except (ValidationError, json.JSONDecodeError, KeyError) as exc:
             ultimo_erro = exc
             continue
+        except Exception as exc:
+            import logging
+            logging.getLogger(__name__).warning("extract_structured: provedor falhou (%s), tentando fallback", exc)
+            ultimo_erro = exc
+            break
+
+    # Fallback: tenta com RulesAdapter antes de desistir
+    from app.adapters.ia.rules_adapter import RulesAdapter
+    try:
+        bruto = await RulesAdapter().extract_structured(prompt, schema)
+        validado = modelo.model_validate(bruto)
+        return ExtractResponse(tipo=body.tipo, dados=validado.model_dump())
+    except (ValidationError, json.JSONDecodeError, KeyError) as exc:
+        ultimo_erro = exc
 
     raise HTTPException(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,

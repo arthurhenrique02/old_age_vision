@@ -28,62 +28,67 @@ export interface DeteccaoObjetos {
   objetos: ObjetoDetectado[];
 }
 
-function carregarModuloTexto(): typeof import('@react-native-ml-kit/text-recognition').default | null {
-  try {
-    // require dinâmico: em Expo Go o módulo nativo não está linkado e lança.
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    return require('@react-native-ml-kit/text-recognition').default;
-  } catch {
-    return null;
-  }
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+let _TextRecognition: typeof import('@react-native-ml-kit/text-recognition').default | null = null;
+try {
+  _TextRecognition = require('@react-native-ml-kit/text-recognition').default;
+} catch {
+  _TextRecognition = null;
 }
 
-function carregarModuloObjetos(): typeof import('@react-native-ml-kit/object-detection').default | null {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    return require('@react-native-ml-kit/object-detection').default;
-  } catch {
-    return null;
-  }
-}
+let _ObjectDetection: typeof import('@react-native-ml-kit/object-detection').default | null = null;
+// object-detection is not in package.json — skip require to avoid Metro crash
+// To enable: npm install @react-native-ml-kit/object-detection, then uncomment below
+// try {
+//   _ObjectDetection = require('@react-native-ml-kit/object-detection').default;
+// } catch {
+//   _ObjectDetection = null;
+// }
 
 /** RF03 — Extrai texto de uma imagem via OCR on-device (ML Kit Text Recognition). */
 export async function reconhecerTexto(imageUri: string): Promise<TextoReconhecido> {
-  const TextRecognition = carregarModuloTexto();
-  if (!TextRecognition) {
+  if (!_TextRecognition) {
     return { disponivel: false, texto: '', blocos: [] };
   }
 
-  const resultado = await TextRecognition.recognize(imageUri);
-  const blocos = resultado.blocks.map((b: { text: string }) => b.text);
+  try {
+    const resultado = await _TextRecognition.recognize(imageUri);
+    const blocos = resultado.blocks.map((b: { text: string }) => b.text);
 
-  return {
-    disponivel: true,
-    texto: resultado.text,
-    blocos,
-  };
+    return {
+      disponivel: true,
+      texto: resultado.text,
+      blocos,
+    };
+  } catch {
+    // Native module installed but not linked (e.g. running in Expo Go)
+    return { disponivel: false, texto: '', blocos: [] };
+  }
 }
 
 /** RF01 — Detecta objetos em uma imagem on-device (ML Kit Object Detection). */
 export async function detectarObjetos(imageUri: string): Promise<DeteccaoObjetos> {
-  const ObjectDetection = carregarModuloObjetos();
-  if (!ObjectDetection) {
+  if (!_ObjectDetection) {
     return { disponivel: false, objetos: [] };
   }
 
-  const resultado = await ObjectDetection.detect(imageUri, {
-    mode: 'single',
-    classificationEnabled: true,
-    multipleObjectsEnabled: true,
-  });
+  try {
+    const resultado = await _ObjectDetection.detect(imageUri, {
+      mode: 'single',
+      classificationEnabled: true,
+      multipleObjectsEnabled: true,
+    });
 
-  const objetos: ObjetoDetectado[] = resultado.flatMap((deteccao: {
-    labels: { text: string; confidence: number }[];
-  }) =>
-    deteccao.labels.map((l) => ({ rotulo: l.text, confianca: l.confidence })),
-  );
+    const objetos: ObjetoDetectado[] = resultado.flatMap((deteccao: {
+      labels: { text: string; confidence: number }[];
+    }) =>
+      deteccao.labels.map((l) => ({ rotulo: l.text, confianca: l.confidence })),
+    );
 
-  return { disponivel: true, objetos };
+    return { disponivel: true, objetos };
+  } catch {
+    return { disponivel: false, objetos: [] };
+  }
 }
 
 /** Tamanho do arquivo em bytes — usado ao persistir metadados da Imagem (T3.5). */

@@ -137,6 +137,7 @@ export default function ImageAnalysisScreen() {
         privada,
       });
       Alert.alert('Imagem salva', 'A imagem e os resultados foram salvos com sucesso.', [
+        { text: 'Ver nas fotos', onPress: () => navigation.replace('ImageGallery') },
         { text: 'OK', onPress: () => navigation.goBack() },
       ]);
     } catch {
@@ -253,7 +254,7 @@ export default function ImageAnalysisScreen() {
 
         <View style={styles.bloco}>
           <View style={styles.linhaPrivacidade}>
-            <Text style={styles.textoCorpo}>Manter esta imagem privada (não enviar ao servidor)</Text>
+            <Text style={styles.linhaPrivacidadeTexto}>Manter esta imagem privada (não enviar ao servidor)</Text>
             <Switch
               value={privada}
               onValueChange={setPrivada}
@@ -333,6 +334,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.md,
+    minHeight: touchTarget.minHeight,
+  },
+  linhaPrivacidadeTexto: {
+    ...typography.body,
+    color: colors.textPrimary,
+    flex: 1,
   },
   acoes: {
     padding: spacing.lg,

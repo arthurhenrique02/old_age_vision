@@ -15,6 +15,7 @@ import ImageAnalysisScreen from '@/screens/ImageAnalysisScreen';
 import EventHistoryScreen from '@/screens/EventHistoryScreen';
 import ProfileScreen from '@/screens/ProfileScreen';
 import MessagesScreen from '@/screens/MessagesScreen';
+import ImageGalleryScreen from '@/screens/ImageGalleryScreen';
 
 import { useAuthStore } from '@/store/authStore';
 import { useDeviceRegistration } from '@/hooks/useDeviceRegistration';
@@ -28,6 +29,7 @@ export type RootStackParamList = {
   ImageAnalysis: { imageUri: string };
   EventHistory: undefined;
   Profile: undefined;
+  ImageGallery: undefined;
 };
 
 export type MainTabParamList = {
@@ -158,6 +160,11 @@ export default function Navigation() {
               name="Profile"
               component={ProfileScreen}
               options={{ headerShown: true, title: 'Perfil e Responsáveis', headerStyle: { backgroundColor: colors.primary }, headerTintColor: colors.white }}
+            />
+            <Stack.Screen
+              name="ImageGallery"
+              component={ImageGalleryScreen}
+              options={{ headerShown: true, title: 'Minhas Fotos', headerStyle: { backgroundColor: colors.primary }, headerTintColor: colors.white }}
             />
           </>
         ) : (

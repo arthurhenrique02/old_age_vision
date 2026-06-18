@@ -59,27 +59,31 @@ export default function MessagesScreen() {
   const [destinatarioId, setDestinatarioId] = useState('');
   const [conteudo, setConteudo] = useState('');
 
-  const carregar = useCallback(async () => {
-    if (!isOnline) return; // sem conexão, mantém lista existente
-    setCarregando(true);
-    try {
-      const lista = await listarMensagens();
-      setMensagens(lista);
-      // Lê em voz as mensagens não lidas mais recentes
-      const novas = lista.filter((m) => !m.lida && m.destinatario_id === usuarioId).slice(0, 2);
-      if (vozAtiva) {
-        for (const msg of novas) {
-          Speech.speak(msg.conteudo, { language: 'pt-BR' });
+  useFocusEffect(
+    useCallback(() => {
+      if (!isOnline) return;
+      let cancelled = false;
+      setCarregando(true);
+      (async () => {
+        try {
+          const lista = await listarMensagens();
+          if (cancelled) return;
+          setMensagens(lista);
+          const novas = lista.filter((m) => !m.lida && m.destinatario_id === usuarioId).slice(0, 2);
+          if (vozAtiva) {
+            for (const msg of novas) {
+              Speech.speak(msg.conteudo, { language: 'pt-BR' });
+            }
+          }
+        } catch {
+          // falha silenciosa — lista já carregada continua visível
+        } finally {
+          if (!cancelled) setCarregando(false);
         }
-      }
-    } catch {
-      // falha silenciosa — lista já carregada continua visível
-    } finally {
-      setCarregando(false);
-    }
-  }, [isOnline, usuarioId, vozAtiva]);
-
-  useFocusEffect(carregar);
+      })();
+      return () => { cancelled = true; };
+    }, [isOnline, usuarioId, vozAtiva]),
+  );
 
   async function handleEnviar() {
     if (!usuarioId || !conteudo.trim() || !destinatarioId.trim()) return;

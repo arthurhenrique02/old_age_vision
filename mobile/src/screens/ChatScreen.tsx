@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -11,15 +11,18 @@ import {
   Platform,
   ActivityIndicator,
 } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import * as Speech from 'expo-speech';
 import { colors, typography, spacing, borderRadius, touchTarget } from '@/theme';
 import { useConnectivity } from '@/hooks/useConnectivity';
+import { useAuthStore } from '@/store/authStore';
 import {
   enviarMensagemStream,
   respostaLocalDeFallback,
   respostaLocalDeFallbackAsync,
   ChatMessageDTO,
 } from '@/services/assistantService';
+import { salvarMensagemConversa, listarConversa } from '@/services/conversaRepository';
 
 interface ChatMessage {
   id: string;
@@ -28,21 +31,42 @@ interface ChatMessage {
   timestamp: string;
 }
 
+const SAUDACAO_INICIAL: ChatMessage = {
+  id: '0',
+  role: 'assistant',
+  content: 'Olá! Sou seu assistente. Como posso ajudar você hoje?',
+  timestamp: new Date().toISOString(),
+};
+
 export default function ChatScreen() {
   const { isOnline } = useConnectivity();
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: '0',
-      role: 'assistant',
-      content: 'Olá! Sou seu assistente. Como posso ajudar você hoje?',
-      timestamp: new Date().toISOString(),
-    },
-  ]);
+  const usuarioId = useAuthStore((s) => s.user?.usuario_id);
+  const [messages, setMessages] = useState<ChatMessage[]>([SAUDACAO_INICIAL]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [vozAtiva, setVozAtiva] = useState(true);
   const listRef = useRef<FlatList>(null);
   const cancelarRef = useRef<{ cancelar: () => void } | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!usuarioId) return;
+      listarConversa(usuarioId).then((lista) => {
+        if (lista.length === 0) {
+          setMessages([SAUDACAO_INICIAL]);
+          return;
+        }
+        setMessages(
+          lista.map((m) => ({
+            id: m.mensagemId,
+            role: m.role,
+            content: m.conteudo,
+            timestamp: m.criadoEm,
+          })),
+        );
+      });
+    }, [usuarioId]),
+  );
 
   function falar(texto: string): void {
     if (!vozAtiva || !texto.trim()) return;
@@ -51,7 +75,7 @@ export default function ChatScreen() {
 
   async function handleSend() {
     const text = input.trim();
-    if (!text || loading) return;
+    if (!text || loading || !usuarioId) return;
 
     const userMsg: ChatMessage = {
       id: Date.now().toString(),
@@ -67,7 +91,8 @@ export default function ChatScreen() {
     setInput('');
     setLoading(true);
 
-    // RNF03: sem conexão, tenta LLM on-device; senão, respostas estáticas (T4.7).
+    salvarMensagemConversa(usuarioId, 'user', text).catch(() => {});
+
     if (!isOnline) {
       const conteudo = await respostaLocalDeFallbackAsync(text);
       const assistantId = (Date.now() + 1).toString();
@@ -76,6 +101,7 @@ export default function ChatScreen() {
         { id: assistantId, role: 'assistant', content: conteudo, timestamp: new Date().toISOString() },
       ]);
       falar(conteudo);
+      salvarMensagemConversa(usuarioId, 'assistant', conteudo).catch(() => {});
       setLoading(false);
       return;
     }
@@ -97,15 +123,19 @@ export default function ChatScreen() {
       onDone: () => {
         setLoading(false);
         falar(acumulado);
+        if (acumulado && usuarioId) {
+          salvarMensagemConversa(usuarioId, 'assistant', acumulado).catch(() => {});
+        }
       },
       onError: () => {
-        // T4.7 — falha do provedor (rate limit/timeout): cai para fallback local
-        // em vez de deixar a conversa travada.
         const conteudo = acumulado || respostaLocalDeFallback();
         setMessages((prev) =>
           prev.map((m) => (m.id === assistantId ? { ...m, content: conteudo } : m)),
         );
         falar(conteudo);
+        if (conteudo && usuarioId) {
+          salvarMensagemConversa(usuarioId, 'assistant', conteudo).catch(() => {});
+        }
         setLoading(false);
       },
     });

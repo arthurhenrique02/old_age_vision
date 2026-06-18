@@ -9,7 +9,7 @@
  * chamador deve cair para `respostaLocalDeFallback`, que usa apenas regras
  * locais — não há LLM on-device nesta versão (ver riscosEConsideracoes).
  */
-import { getAccessToken } from '@/services/authService';
+import { getAccessToken, refreshTokens } from '@/services/authService';
 
 const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000';
 
@@ -33,7 +33,7 @@ export function enviarMensagemStream(
   let posicaoLida = 0;
   let concluido = false;
 
-  getAccessToken().then((token) => {
+  function iniciarStream(token: string | null) {
     xhr.open('POST', `${BASE_URL}/assistant/chat`);
     xhr.setRequestHeader('Content-Type', 'application/json');
     if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
@@ -45,6 +45,18 @@ export function enviarMensagemStream(
     };
 
     xhr.onload = () => {
+      if (xhr.status === 401 && !tentouRefresh) {
+        tentouRefresh = true;
+        refreshTokens().then((tokens) => {
+          if (tokens) {
+            posicaoLida = 0;
+            iniciarStream(tokens.access_token);
+          } else {
+            callbacks.onError(new Error('Sessão expirada. Faça login novamente.'));
+          }
+        });
+        return;
+      }
       if (xhr.status < 200 || xhr.status >= 300) {
         callbacks.onError(new Error(`Assistente respondeu com status ${xhr.status}`));
         return;
@@ -60,7 +72,10 @@ export function enviarMensagemStream(
     xhr.timeout = 30000;
 
     xhr.send(JSON.stringify({ messages, max_new_tokens: 512 }));
-  });
+  }
+
+  let tentouRefresh = false;
+  getAccessToken().then((token) => iniciarStream(token));
 
   function processarEventosSSE(trecho: string): void {
     const linhas = trecho.split('\n');
@@ -94,23 +109,24 @@ export function enviarMensagemStream(
  * Sem a dependência instalada, o app funciona normalmente com respostas
  * estáticas — não há crash nem erro visível ao usuário.
  */
-function carregarLlamaRN(): { initLlama: (config: unknown) => Promise<unknown> } | null {
-  try {
-    return require('llama.rn');
-  } catch {
-    return null;
-  }
-}
+// llama.rn is not in package.json — skip require to avoid Metro crash
+// To enable: npm install llama.rn, then uncomment the try/catch below
+let _llamaRN: { initLlama: (config: unknown) => Promise<unknown> } | null = null;
+// try {
+//   // eslint-disable-next-line @typescript-eslint/no-var-requires
+//   _llamaRN = require('llama.rn');
+// } catch {
+//   _llamaRN = null;
+// }
 
 let _llamaContext: unknown = null;
 
 async function gerarRespostaOnDevice(mensagem: string): Promise<string | null> {
-  const llamaRN = carregarLlamaRN();
-  if (!llamaRN) return null;
+  if (!_llamaRN) return null;
 
   try {
     if (!_llamaContext) {
-      _llamaContext = await llamaRN.initLlama({
+      _llamaContext = await _llamaRN.initLlama({
         model: 'file://assets/models/assistant.gguf',
         n_ctx: 512,
         n_threads: 2,

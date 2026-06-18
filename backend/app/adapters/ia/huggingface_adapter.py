@@ -56,9 +56,17 @@ class HuggingFaceAdapter(ModelInferencePort):
         prompt: str,
         schema: dict[str, Any],
     ) -> dict[str, Any]:
+        fields = ", ".join(f'"{k}"' for k in schema.get("properties", {}))
+        example = json.dumps(
+            {k: f"valor de {k}" for k in schema.get("properties", {})},
+            ensure_ascii=False,
+        )
         instruction = (
-            f"{prompt}\n\nResponda SOMENTE com JSON válido seguindo este schema:\n"
-            f"{json.dumps(schema, ensure_ascii=False)}"
+            f"{prompt}\n\n"
+            f"Responda SOMENTE com um JSON contendo os campos: {fields}.\n"
+            f"Preencha com os valores extraídos do texto, não com definições de tipo.\n"
+            f"Exemplo de formato: {example}\n"
+            f"JSON:"
         )
         response = await self._client.chat_completion(
             messages=[
@@ -68,7 +76,6 @@ class HuggingFaceAdapter(ModelInferencePort):
             max_tokens=256,
         )
         raw = response.choices[0].message.content or "{}"
-        # Extrai JSON mesmo que o modelo adicione texto ao redor
         start, end = raw.find("{"), raw.rfind("}") + 1
         json_str = raw[start:end] if start != -1 else "{}"
         return json.loads(json_str)

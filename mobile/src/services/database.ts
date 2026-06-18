@@ -88,6 +88,14 @@ export async function initDatabase(): Promise<void> {
       sync_status TEXT NOT NULL DEFAULT 'pendente'
     );
 
+    CREATE TABLE IF NOT EXISTS conversas (
+      mensagem_id TEXT PRIMARY KEY NOT NULL,
+      usuario_id TEXT NOT NULL,
+      role TEXT NOT NULL,
+      conteudo TEXT NOT NULL,
+      criado_em TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS outbox (
       outbox_id TEXT PRIMARY KEY NOT NULL,
       entidade TEXT NOT NULL,         -- 'lembrete' | 'mensagem' | 'evento_risco'
@@ -104,6 +112,7 @@ export async function initDatabase(): Promise<void> {
     CREATE INDEX IF NOT EXISTS ix_eventos_risco_sync_status ON eventos_risco (sync_status);
     CREATE INDEX IF NOT EXISTS ix_imagens_usuario_id ON imagens (usuario_id);
     CREATE INDEX IF NOT EXISTS ix_outbox_criado_em ON outbox (criado_em);
+    CREATE INDEX IF NOT EXISTS ix_conversas_usuario ON conversas (usuario_id, criado_em);
   `);
 }
 
@@ -112,6 +121,7 @@ export async function resetDatabase(): Promise<void> {
   await db.execAsync(`
     DROP TABLE IF EXISTS lembretes;
     DROP TABLE IF EXISTS mensagens;
+    DROP TABLE IF EXISTS conversas;
     DROP TABLE IF EXISTS eventos_risco;
     DROP TABLE IF EXISTS imagens;
     DROP TABLE IF EXISTS outbox;

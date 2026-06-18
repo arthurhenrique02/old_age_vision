@@ -22,6 +22,34 @@ import {
 } from '@/services/notificationService';
 import type { Lembrete } from '@/types';
 
+function parseDataHoraIA(raw: string | undefined | null): string {
+  if (!raw) return fallbackAmanha();
+
+  const direto = new Date(raw);
+  if (!isNaN(direto.getTime()) && raw.includes('-')) return direto.toISOString();
+
+  const match = raw.match(/(\d{1,2})\s*[hH:]\s*(\d{0,2})/);
+  if (match) {
+    const horas = parseInt(match[1], 10);
+    const minutos = match[2] ? parseInt(match[2], 10) : 0;
+    if (horas >= 0 && horas <= 23 && minutos >= 0 && minutos <= 59) {
+      const d = new Date();
+      d.setHours(horas, minutos, 0, 0);
+      if (d <= new Date()) d.setDate(d.getDate() + 1);
+      return d.toISOString();
+    }
+  }
+
+  return fallbackAmanha();
+}
+
+function fallbackAmanha(): string {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  d.setHours(9, 0, 0, 0);
+  return d.toISOString();
+}
+
 export interface EntradaLembrete {
   titulo: string;
   descricao?: string;
@@ -42,14 +70,7 @@ export async function gerarLembreteDeTexto(
 ): Promise<Lembrete> {
   const extraido = await extrairLembrete(texto);
 
-  // T5.4 FA2 — se a IA não retornou data/hora, usa amanhã às 09:00.
-  let dataHora = extraido.dataHora;
-  if (!dataHora) {
-    const amanha = new Date();
-    amanha.setDate(amanha.getDate() + 1);
-    amanha.setHours(9, 0, 0, 0);
-    dataHora = amanha.toISOString();
-  }
+  const dataHora = parseDataHoraIA(extraido.dataHora);
 
   const lembrete = await criarLembreteLocal({
     usuarioId,
@@ -60,7 +81,11 @@ export async function gerarLembreteDeTexto(
     origem: 'ia',
   });
 
-  await agendarNotificacaoLembrete(lembrete);
+  try {
+    await agendarNotificacaoLembrete(lembrete);
+  } catch {
+    // Notificação é best-effort — não impedir a criação do lembrete
+  }
   return lembrete;
 }
 
@@ -73,7 +98,11 @@ export async function criarLembrete(
   usuarioId: string,
 ): Promise<Lembrete> {
   const lembrete = await criarLembreteLocal({ ...entrada, usuarioId });
-  await agendarNotificacaoLembrete(lembrete);
+  try {
+    await agendarNotificacaoLembrete(lembrete);
+  } catch {
+    // Notificação é best-effort
+  }
   return lembrete;
 }
 

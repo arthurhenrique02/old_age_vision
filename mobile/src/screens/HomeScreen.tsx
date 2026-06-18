@@ -178,6 +178,7 @@ export default function HomeScreen() {
         <View style={styles.grid}>
           <QuickCard icon="💬" label="Assistente" onPress={() => navigation.navigate('Chat')} />
           <QuickCard icon="🔔" label="Lembretes" onPress={() => navigation.navigate('Reminders')} />
+          <QuickCard icon="🖼️" label="Fotos" onPress={() => navigation.navigate('ImageGallery')} />
           <QuickCard icon="✉️" label="Mensagens" onPress={() => navigation.navigate('Messages')} />
           <QuickCard icon="📋" label="Histórico" onPress={() => navigation.navigate('EventHistory')} />
           <QuickCard icon="👤" label="Perfil" onPress={() => navigation.navigate('Profile')} />
